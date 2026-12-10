@@ -1,5 +1,7 @@
 # Loan Approval Eligibility Predictor
 
+**Live demo:** https://loan-approval-predictor-iota.vercel.app
+
 Artificial Intelligence lab project. A Python web app that takes basic applicant details, predicts how likely a loan is to be approved, and shows which inputs drove the answer.
 
 ## Problem statement
