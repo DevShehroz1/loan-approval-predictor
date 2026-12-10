@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loan Approval Eligibility Predictor</title>
+<style>
+  :root { --ink:#17212b; --muted:#5a6875; --line:#d9dfe5; --good:#1b7f4d; --bad:#b3372f; --accent:#1f4e8c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--ink); background:#f4f6f8; }
+  main { max-width:960px; margin:0 auto; padding:32px 16px 48px; }
+  h1 { margin:0 0 4px; font-size:1.7rem; } h2 { margin:0 0 12px; font-size:1.1rem; }
+  p { margin:0 0 12px; } .muted { color:var(--muted); font-size:.9rem; }
+  .columns { display:grid; grid-template-columns:1fr 1fr; gap:20px; align-items:start; margin-top:20px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:20px; min-width:0; }
+  .result-column { display:grid; gap:20px; min-width:0; }
+  label { display:block; margin-bottom:12px; font-size:.9rem; font-weight:600; }
+  input, select { display:block; width:100%; margin-top:4px; padding:9px 10px; font:inherit; font-weight:400;
+                  border:1px solid var(--line); border-radius:6px; background:#fff; color:inherit; }
+  button { width:100%; padding:11px; border:0; border-radius:6px; background:var(--accent); color:#fff;
+           font:inherit; font-weight:600; cursor:pointer; }
+  .score { font-size:3rem; font-weight:700; line-height:1.1; }
+  .good { color:var(--good); } .bad { color:var(--bad); }
+  .row { margin-bottom:10px; font-size:.9rem; }
+  .row div:first-child { display:flex; justify-content:space-between; gap:8px; }
+  .bar { height:8px; border-radius:4px; background:var(--accent); min-width:2px; }
+  .bar.good { background:var(--good); } .bar.bad { background:var(--bad); }
+  .errors { color:var(--bad); }
+  @media (max-width:720px) { .columns { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Loan Approval Eligibility Predictor</h1>
+  <p class="muted">Enter applicant details to estimate the chance of approval. This is a student project, not a lending decision.</p>
+
+  <div class="columns">
+    <section>
+      <h2>Applicant details</h2>
+      {% if errors %}<ul class="errors" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <form method="post">
+        {% for name, (label, low, high) in numbers.items() %}
+        <label>{{ label }}
+          <input type="number" name="{{ name }}" min="{{ low }}" max="{{ high }}" step="any" value="{{ values.get(name, '') }}" required>
+        </label>
+        {% endfor %}
+        {% for name, (label, options) in choices.items() %}
+        <label>{{ label }}
+          <select name="{{ name }}">
+            {% for key, text in options %}<option value="{{ key }}" {% if values.get(name) == key %}selected{% endif %}>{{ text }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endfor %}
+        <button>Check eligibility</button>
+      </form>
+    </section>
+
+    <div class="result-column">
+      <section aria-live="polite">
+        <h2>Prediction</h2>
+        {% if result %}
+          {% set likely = result.probability >= 50 %}
+          <div class="score {{ 'good' if likely else 'bad' }}">{{ '%.0f' % result.probability }}%</div>
+          <p><strong>{{ 'Approval likely' if likely else 'Approval unlikely' }}</strong></p>
+          <p class="muted">Monthly instalment before interest is about {{ '%.0f' % result.ratio }}% of household income.</p>
+          <h2>What moved this result</h2>
+          <p class="muted">Compared with an average applicant. Green raises the chance, red lowers it.</p>
+          {% for label, value, width in result.pushes %}
+          <div class="row">
+            <div><span>{{ label }}</span><span>{{ 'raises' if value > 0 else 'lowers' }}</span></div>
+            <div class="bar {{ 'good' if value > 0 else 'bad' }}" style="width:{{ width }}%"></div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="muted">Fill in the form and press Check eligibility.</p>
+        {% endif %}
+      </section>
+
+      <section>
+        <h2>Feature importance (whole model)</h2>
+        <p class="muted">How much accuracy is lost when one input is shuffled.</p>
+        {% for label, value, width in importance %}
+        <div class="row">
+          <div><span>{{ label }}</span><span>{{ '%.1f' % (value * 100) }} points</span></div>
+          <div class="bar" style="width:{{ width }}%"></div>
+        </div>
+        {% endfor %}
+        <p class="muted">Logistic Regression, {{ '%.0f' % (metrics.accuracy * 100) }}% accuracy on {{ metrics.test_size }} applicants held out from training.</p>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>
